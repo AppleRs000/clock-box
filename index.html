@@ -60,7 +60,31 @@ input[type=color]{width:56px;height:46px;border:2px solid var(--line);border-rad
 label.chk{display:flex;align-items:center;gap:8px;cursor:pointer}
 label.chk input{width:22px;height:22px;accent-color:var(--accent)}
 footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
-:fullscreen body,body:fullscreen{background:var(--bg)}
+.card{position:relative;padding-top:58px}
+.fsbtn{position:absolute;top:10px;right:10px;min-height:40px;padding:6px 12px;font-size:.9rem;z-index:2}
+.fsalarm{display:none;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:12px;padding:10px 16px;border-radius:14px;background:var(--accent);color:var(--on-accent);font-size:1.3rem;font-weight:700}
+.fsalarm .btn{background:var(--card);color:var(--fg);border-color:var(--card)}
+body.flash .card.fs .fsalarm{display:flex}
+body.fs-on{overflow:hidden}
+body.fs-on #alarmBar{display:none}
+.card.fs{position:fixed;inset:0;z-index:100;border-radius:0;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;overflow:auto;padding:16px}
+.card.fs .nofs{display:none}
+.card.fs .row{margin-top:0}
+.card.fs .btn.big{font-size:1.15rem;min-height:50px;padding:8px 20px}
+.card.fs #dc-time{font-size:min(17vw,38vh)}
+.card.fs #dc-date,.card.fs #ac-text{font-size:min(4.5vw,6vh)}
+.card.fs #t-disp{font-size:min(30vw,48vh)}
+.card.fs #sw-disp{font-size:min(15vw,30vh)}
+.card.fs svg.dial{width:min(92vw,58vh)}
+.card.fs svg.dial ~ .bigdigits{font-size:min(15vw,13vh)}
+.card.fs .sub{font-size:min(4vw,4.5vh)}
+.ampm{font-size:.4em;margin-right:.2em}
+#sw-msg{min-height:1.6em}
+.bellbox{margin:18px auto 0;max-width:520px;text-align:left;border-top:2px dashed var(--line);padding-top:12px}
+.bellbox h3{margin:0 0 8px;font-size:1.05rem;text-align:center}
+.bellrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;justify-content:center}
+.bellrow input[type=number]{width:84px;font-family:inherit;font-size:1.1rem;padding:6px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--fg);text-align:right}
+.bellrow input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -68,7 +92,6 @@ footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
 
 <header>
   <h1>🕒 じかんの どうぐばこ</h1>
-  <button class="btn" id="fsBtn">全画面</button>
 </header>
 
 <nav id="tabs" role="tablist" aria-label="時計のしゅるい">
@@ -86,7 +109,7 @@ footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
     <div class="card">
       <div class="bigdigits" id="dc-time">--:--:--</div>
       <div class="date" id="dc-date"></div>
-      <div class="row">
+      <div class="row nofs">
         <button class="btn" id="dc-fmt">24時間</button>
         <button class="btn" id="dc-sec" aria-pressed="true">秒を 表示</button>
       </div>
@@ -106,7 +129,7 @@ footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
     <div class="card">
       <div class="bigdigits" id="t-disp">03:00</div>
       <div class="sub" id="t-sub"></div>
-      <div class="row">
+      <div class="row nofs">
         <div class="label">時間を えらぶ</div>
         <button class="btn" data-set="60000">1分</button>
         <button class="btn" data-set="180000">3分</button>
@@ -115,7 +138,7 @@ footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
         <button class="btn" data-set="900000">15分</button>
         <button class="btn" data-set="1800000">30分</button>
       </div>
-      <div class="row">
+      <div class="row nofs">
         <div class="label">細かく 合わせる</div>
         <button class="btn" data-adj="-60000">−1分</button>
         <button class="btn" data-adj="-10000">−10秒</button>
@@ -133,12 +156,20 @@ footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
   <section class="panel" id="p-stopwatch">
     <div class="card">
       <div class="bigdigits digits-mid" id="sw-disp">00:00.00</div>
+      <div class="sub" id="sw-msg"></div>
       <div class="row">
         <button class="btn primary big" id="sw-toggle">スタート</button>
         <button class="btn big" id="sw-lap" disabled>ラップ</button>
         <button class="btn big" id="sw-reset">リセット</button>
       </div>
-      <ol id="laps" reversed></ol>
+      <div class="bellbox nofs">
+        <h3>🔔 ベル（発表などに）</h3>
+        <div class="bellrow"><input type="checkbox" data-bon="0" aria-label="1回目のベル"><input type="number" data-bmin="0" min="0.5" max="999" step="0.5" aria-label="1回目のベルの分"> 分に <b>1回</b> 鳴らす</div>
+        <div class="bellrow"><input type="checkbox" data-bon="1" aria-label="2回目のベル"><input type="number" data-bmin="1" min="0.5" max="999" step="0.5" aria-label="2回目のベルの分"> 分に <b>2回</b> 鳴らす</div>
+        <div class="bellrow"><input type="checkbox" data-bon="2" aria-label="3回目のベル"><input type="number" data-bmin="2" min="0.5" max="999" step="0.5" aria-label="3回目のベルの分"> 分に <b>3回</b> 鳴らす</div>
+        <div class="row"><button class="btn" id="bellTest">ベルを ためす</button></div>
+      </div>
+      <ol id="laps" class="nofs" reversed></ol>
     </div>
   </section>
 
@@ -200,10 +231,11 @@ const pad=(n,l=2)=>String(n).padStart(l,'0');
 const NS='http://www.w3.org/2000/svg';
 
 /* ====== せってい ====== */
-const defaults={accent:'#1e88e5',theme:'white',sound:true,click:true,endSound:'pi',volume:0.6,signal:'off',h24:true,showSec:true,tab:'dclock'};
+const defaults={accent:'#1e88e5',theme:'white',sound:true,click:true,endSound:'pi',volume:0.6,signal:'off',h24:true,showSec:true,bells:[{on:true,min:5},{on:true,min:8},{on:true,min:10}],tab:'dclock'};
 const S=Object.assign({},defaults);
 try{Object.assign(S,JSON.parse(localStorage.getItem('jikan-settings')||'{}'));}catch(e){}
 function save(){try{localStorage.setItem('jikan-settings',JSON.stringify(S));}catch(e){}}
+if(!Array.isArray(S.bells)||S.bells.length!==3)S.bells=defaults.bells.map(b=>Object.assign({},b));
 
 const ACCENTS=[['あか','#e53935'],['オレンジ','#fb8c00'],['きいろ','#f9a825'],['みどり','#43a047'],['みずいろ','#00acc1'],['あお','#1e88e5'],['むらさき','#8e24aa'],['ピンク','#ec407a']];
 const THEMES={
@@ -273,6 +305,10 @@ Object.keys(SOUNDS).forEach(k=>{
   const o=document.createElement('option');o.value=k;o.textContent=SOUNDS[k].name;$('#endSound').appendChild(o);
 });
 function playEnd(){if(S.sound)(SOUNDS[S.endSound]||SOUNDS.pi).play();}
+function bellRing(n){
+  if(!S.sound)return;
+  for(let i=0;i<n;i++){tone(1318,i*.8,1.1,'sine',.6);tone(2637,i*.8,.6,'sine',.18);}
+}
 function clickSnd(){if(S.sound&&S.click)tone(1200,0,.05,'square',.12);}
 document.addEventListener('click',e=>{if(e.target.closest('button'))clickSnd();});
 
@@ -293,6 +329,7 @@ let ringTimer=null,ringCount=0;
 function startAlarm(msg){
   $('#alarmMsg').textContent='⏰ '+(msg||'時間です！');
   $('#alarmBar').hidden=false;
+  $$('.fsalarm span').forEach(s=>{s.textContent='⏰ '+(msg||'時間です！');});
   document.body.classList.add('flash');
   ringCount=0;clearInterval(ringTimer);
   const go=()=>{if(ringCount++>=8){clearInterval(ringTimer);return;}playEnd();};
@@ -334,7 +371,7 @@ function renderDClock(d){
   const hh=S.h24?pad(h):String(h);
   let t=hh+':'+pad(d.getMinutes());
   if(S.showSec)t+=':'+pad(d.getSeconds());
-  $('#dc-time').textContent=pre+t;
+  $('#dc-time').innerHTML=(pre?'<span class="ampm">'+pre.trim()+'</span>':'')+t;
   $('#dc-date').textContent=dateStr(d);
   $('#dc-fmt').textContent=S.h24?'24時間 表示':'12時間 表示（午前・午後）';
   $('#dc-sec').setAttribute('aria-pressed',String(S.showSec));
@@ -406,14 +443,33 @@ $('#p-timer').addEventListener('click',e=>{
 });
 
 /* ====== ストップウォッチ ====== */
-const SW={acc:0,start:0,running:false,laps:[]};
+const SW={acc:0,start:0,running:false,laps:[],fired:[false,false,false],msg:'',msgUntil:0};
 const swElapsed=()=>SW.acc+(SW.running?performance.now()-SW.start:0);
 function fmtSW(ms){
   const cs=Math.floor(ms/10)%100,s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000)%60,h=Math.floor(ms/3600000);
   return (h?h+':':'')+pad(m)+':'+pad(s)+'.'+pad(cs);
 }
+function nextBellText(){
+  let best=null;
+  S.bells.forEach((b,i)=>{if(b.on&&!SW.fired[i]&&(best===null||b.min<S.bells[best].min))best=i;});
+  return best===null?'':`次のベル：${S.bells[best].min}分（${best+1}回）`;
+}
+function syncFired(i){SW.fired[i]=swElapsed()>=S.bells[i].min*60000;}
+function checkBells(){
+  if(!SW.running)return;
+  const el=swElapsed();
+  S.bells.forEach((b,i)=>{
+    if(b.on&&!SW.fired[i]&&el>=b.min*60000){
+      SW.fired[i]=true;
+      bellRing(i+1);
+      SW.msg=`🔔 ${b.min}分です（ベル ${i+1}回）`;
+      SW.msgUntil=performance.now()+5000;
+    }
+  });
+}
 function renderSW(){
   $('#sw-disp').textContent=fmtSW(swElapsed());
+  $('#sw-msg').textContent=performance.now()<SW.msgUntil?SW.msg:nextBellText();
   $('#sw-toggle').textContent=SW.running?'ストップ':(SW.acc>0?'つづける':'スタート');
   $('#sw-lap').disabled=!SW.running;
 }
@@ -439,7 +495,21 @@ $('#sw-lap').addEventListener('click',()=>{
   SW.laps.push({total:t,split:t-prev});
   renderLaps();
 });
-$('#sw-reset').addEventListener('click',()=>{SW.acc=0;SW.running=false;SW.laps=[];renderLaps();renderSW();});
+$('#sw-reset').addEventListener('click',()=>{SW.acc=0;SW.running=false;SW.laps=[];SW.fired=[false,false,false];SW.msgUntil=0;renderLaps();renderSW();});
+$$('[data-bon]').forEach(c=>{
+  const i=+c.dataset.bon;
+  c.checked=S.bells[i].on;
+  c.addEventListener('change',()=>{S.bells[i].on=c.checked;syncFired(i);save();renderSW();});
+});
+$$('[data-bmin]').forEach(n=>{
+  const i=+n.dataset.bmin;
+  n.value=S.bells[i].min;
+  n.addEventListener('input',()=>{
+    const v=parseFloat(n.value);
+    if(isFinite(v)&&v>0){S.bells[i].min=v;syncFired(i);save();renderSW();}
+  });
+});
+$('#bellTest').addEventListener('click',()=>{audio();const was=S.sound;S.sound=true;bellRing(2);S.sound=was;});
 
 /* ====== 時計式タイマー（逆回転・順回転） ====== */
 function wedge(a){
@@ -455,7 +525,7 @@ function makeCT(panelId,reverse,name){
     <svg class="dial" viewBox="0 0 200 200" role="img" aria-label="${name}"></svg>
     <div class="bigdigits digits-mid" data-r="disp"></div>
     <div class="sub" data-r="sub"></div>
-    <div class="row">
+    <div class="row nofs">
       <div class="label">時間を えらぶ（文字盤を タッチしても OK）</div>
       <button class="btn" data-set="5">5分</button>
       <button class="btn" data-set="10">10分</button>
@@ -463,7 +533,7 @@ function makeCT(panelId,reverse,name){
       <button class="btn" data-set="30">30分</button>
       <button class="btn" data-set="60">60分</button>
     </div>
-    <div class="row">
+    <div class="row nofs">
       <button class="btn" data-adj="-5">−5分</button>
       <button class="btn" data-adj="-1">−1分</button>
       <button class="btn" data-adj="1">＋1分</button>
@@ -546,12 +616,49 @@ function showTab(id){
 $$('.tab').forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
 
 /* ====== ぜんがめん ====== */
-$('#fsBtn').addEventListener('click',()=>{
-  try{
-    if(document.fullscreenElement)document.exitFullscreen();
-    else document.documentElement.requestFullscreen();
-  }catch(e){}
+/* 各カードの「これだけ全画面」ボタン。
+   ブラウザの全画面が使えない端末でも、画面いっぱいに広げて表示します */
+let fsCard=null;
+function updateFsBtns(){
+  $$('.fsbtn').forEach(b=>{
+    const on=b.parentElement.classList.contains('fs');
+    b.textContent=on?'✕ もどる':'⛶ これだけ全画面';
+  });
+}
+function enterFS(card){
+  exitFS();
+  fsCard=card;card.classList.add('fs');document.body.classList.add('fs-on');
+  const f=card.requestFullscreen||card.webkitRequestFullscreen;
+  if(f){try{const p=f.call(card);if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+  updateFsBtns();
+}
+function exitFS(){
+  if(!fsCard)return;
+  fsCard.classList.remove('fs');document.body.classList.remove('fs-on');
+  fsCard=null;
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+    try{(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch(e){}
+  }
+  updateFsBtns();
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>{
+  document.addEventListener(ev,()=>{
+    if(!document.fullscreenElement&&!document.webkitFullscreenElement&&fsCard)exitFS();
+  });
 });
+document.addEventListener('keydown',e=>{if(e.key==='Escape')exitFS();});
+$$('.card').forEach(card=>{
+  const b=document.createElement('button');
+  b.className='btn fsbtn';b.type='button';
+  b.addEventListener('click',()=>{card.classList.contains('fs')?exitFS():enterFS(card);});
+  card.insertBefore(b,card.firstChild);
+  const a=document.createElement('div');
+  a.className='fsalarm';
+  a.innerHTML='<span>⏰ 時間です！</span><button class="btn" type="button">音を とめる</button>';
+  a.querySelector('button').addEventListener('click',stopAlarm);
+  card.appendChild(a);
+});
+updateFsBtns();
 
 /* ====== メインループ ====== */
 let lastSec=-1;
@@ -560,6 +667,7 @@ function update(){
   if(T.check())startAlarm('デジタルタイマーが おわりました');
   if(CTR.core.check())startAlarm('時計式タイマー（逆回転）が おわりました');
   if(CTF.core.check())startAlarm('時計式タイマー（順回転）が おわりました');
+  checkBells();
   const d=new Date();
   // じほう
   if(d.getSeconds()!==lastSec){

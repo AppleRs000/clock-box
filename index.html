@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>じかんのどうぐばこ</title>
+<style>
+:root{
+  --accent:#1e88e5; --on-accent:#fff;
+  --bg:#eef1f5; --fg:#222; --card:#fff;
+  --line:color-mix(in srgb, var(--fg) 22%, transparent);
+  --font:"UD デジタル 教科書体 N-R","UD デジタル 教科書体 NK-R","UD Digi Kyokasho N-R","UD Digi Kyokasho NK-R","UD デジタル 教科書体 N-B","Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:18px;line-height:1.5;min-height:100vh;padding-bottom:40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px}
+h1{font-size:1.5rem;margin:0}
+.btn{font-family:inherit;font-size:1.05rem;font-weight:700;min-height:48px;padding:10px 16px;border-radius:14px;border:2px solid var(--accent);background:var(--card);color:var(--fg);cursor:pointer}
+.btn:hover{filter:brightness(.96)}
+.btn:active{transform:scale(.97)}
+.btn.primary,.btn.on,.btn[aria-pressed="true"],.tab[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.big{font-size:1.4rem;min-height:60px;padding:12px 26px}
+#tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:0 16px 12px;max-width:980px;margin:0 auto}
+.tab{font-size:1rem;min-height:54px;padding:8px 10px;line-height:1.25}
+main{max-width:980px;margin:0 auto;padding:0 16px}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:20px 16px;text-align:center}
+.bigdigits{font-size:clamp(3rem,15vw,8.5rem);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--accent);word-break:keep-all}
+.digits-mid{font-size:clamp(2.6rem,12vw,6.5rem)}
+.date{font-size:clamp(1.1rem,4vw,1.8rem);margin-top:6px}
+.sub{font-size:1.15rem;margin-top:4px;opacity:.85}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.label{width:100%;text-align:center;font-size:.95rem;opacity:.8;margin-bottom:-4px}
+svg.dial{width:min(84vw,58vh,440px);height:auto;touch-action:none;display:block;margin:0 auto}
+svg.dial text{font-family:inherit;fill:var(--fg);text-anchor:middle;dominant-baseline:central;font-weight:700}
+svg.dial .face{fill:var(--card);stroke:var(--fg);stroke-width:2.5}
+svg.dial .tick{stroke:var(--fg)}
+#laps{list-style:none;margin:16px auto 0;padding:0;max-width:460px;text-align:left;max-height:260px;overflow:auto}
+#laps li{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#alarmBar{position:sticky;top:0;z-index:10;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:12px;font-size:1.4rem;font-weight:700}
+#alarmBar[hidden]{display:none}
+#alarmBar .btn{background:var(--card);color:var(--fg);border-color:var(--card)}
+body.flash .panel.active .card{animation:flash 0.8s infinite alternate}
+@keyframes flash{from{box-shadow:0 0 0 0 var(--accent)}to{box-shadow:0 0 0 14px color-mix(in srgb,var(--accent) 35%,transparent)}}
+details#settings{max-width:980px;margin:22px auto 0;padding:0 16px}
+details#settings>summary{cursor:pointer;font-weight:700;font-size:1.2rem;padding:12px 16px;background:var(--card);border:2px solid var(--line);border-radius:16px}
+.set-body{background:var(--card);border:2px solid var(--line);border-radius:16px;margin-top:8px;padding:14px 16px;display:grid;gap:18px}
+.set-body h3{margin:0 0 8px;font-size:1.05rem}
+.swatches{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sw{width:46px;height:46px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 4px var(--fg)}
+.themebtn{min-height:46px}
+.set-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+select,input[type=range]{font-family:inherit;font-size:1rem}
+select{padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--fg)}
+input[type=color]{width:56px;height:46px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:2px}
+label.chk{display:flex;align-items:center;gap:8px;cursor:pointer}
+label.chk input{width:22px;height:22px;accent-color:var(--accent)}
+footer{text-align:center;font-size:.9rem;opacity:.7;margin-top:18px}
+:fullscreen body,body:fullscreen{background:var(--bg)}
+</style>
+</head>
+<body>
+<div id="alarmBar" hidden><span id="alarmMsg">時間です！</span><button class="btn" id="alarmStop">音を とめる</button></div>
+
+<header>
+  <h1>🕒 じかんの どうぐばこ</h1>
+  <button class="btn" id="fsBtn">全画面</button>
+</header>
+
+<nav id="tabs" role="tablist" aria-label="時計のしゅるい">
+  <button class="btn tab" role="tab" data-tab="dclock">🕒 デジタル時計</button>
+  <button class="btn tab" role="tab" data-tab="aclock">🕰️ アナログ時計</button>
+  <button class="btn tab" role="tab" data-tab="timer">⏳ デジタルタイマー</button>
+  <button class="btn tab" role="tab" data-tab="stopwatch">⏱️ ストップウォッチ</button>
+  <button class="btn tab" role="tab" data-tab="ctrev">↺ 時計式タイマー<br>（逆回転）</button>
+  <button class="btn tab" role="tab" data-tab="ctfwd">↻ 時計式タイマー<br>（順回転）</button>
+</nav>
+
+<main>
+  <!-- デジタル時計 -->
+  <section class="panel" id="p-dclock">
+    <div class="card">
+      <div class="bigdigits" id="dc-time">--:--:--</div>
+      <div class="date" id="dc-date"></div>
+      <div class="row">
+        <button class="btn" id="dc-fmt">24時間</button>
+        <button class="btn" id="dc-sec" aria-pressed="true">秒を 表示</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- アナログ時計 -->
+  <section class="panel" id="p-aclock">
+    <div class="card">
+      <svg class="dial" id="ac-svg" viewBox="0 0 200 200" role="img" aria-label="アナログ時計"></svg>
+      <div class="date" id="ac-text"></div>
+    </div>
+  </section>
+
+  <!-- デジタルタイマー -->
+  <section class="panel" id="p-timer">
+    <div class="card">
+      <div class="bigdigits" id="t-disp">03:00</div>
+      <div class="sub" id="t-sub"></div>
+      <div class="row">
+        <div class="label">時間を えらぶ</div>
+        <button class="btn" data-set="60000">1分</button>
+        <button class="btn" data-set="180000">3分</button>
+        <button class="btn" data-set="300000">5分</button>
+        <button class="btn" data-set="600000">10分</button>
+        <button class="btn" data-set="900000">15分</button>
+        <button class="btn" data-set="1800000">30分</button>
+      </div>
+      <div class="row">
+        <div class="label">細かく 合わせる</div>
+        <button class="btn" data-adj="-60000">−1分</button>
+        <button class="btn" data-adj="-10000">−10秒</button>
+        <button class="btn" data-adj="10000">＋10秒</button>
+        <button class="btn" data-adj="60000">＋1分</button>
+      </div>
+      <div class="row">
+        <button class="btn primary big" data-act="toggle">スタート</button>
+        <button class="btn big" data-act="reset">リセット</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ストップウォッチ -->
+  <section class="panel" id="p-stopwatch">
+    <div class="card">
+      <div class="bigdigits digits-mid" id="sw-disp">00:00.00</div>
+      <div class="row">
+        <button class="btn primary big" id="sw-toggle">スタート</button>
+        <button class="btn big" id="sw-lap" disabled>ラップ</button>
+        <button class="btn big" id="sw-reset">リセット</button>
+      </div>
+      <ol id="laps" reversed></ol>
+    </div>
+  </section>
+
+  <!-- 時計式タイマー -->
+  <section class="panel" id="p-ctrev"></section>
+  <section class="panel" id="p-ctfwd"></section>
+</main>
+
+<details id="settings" open>
+  <summary>🎨🔊 色と音の せってい</summary>
+  <div class="set-body">
+    <div>
+      <h3>🎨 メインの色</h3>
+      <div class="swatches" id="accentSw"></div>
+      <div class="set-row" style="margin-top:10px">
+        <label for="customColor">すきな色：</label>
+        <input type="color" id="customColor" value="#1e88e5">
+      </div>
+    </div>
+    <div>
+      <h3>🖼️ 背景</h3>
+      <div class="set-row" id="themeBtns"></div>
+    </div>
+    <div>
+      <h3>🔊 音</h3>
+      <div class="set-row">
+        <label class="chk"><input type="checkbox" id="soundOn"> 音を 出す</label>
+        <label class="chk"><input type="checkbox" id="clickOn"> ボタンを おした音</label>
+      </div>
+      <div class="set-row" style="margin-top:10px">
+        <label for="endSound">おわりの音：</label>
+        <select id="endSound"></select>
+        <button class="btn" id="testSound">ためしに 鳴らす</button>
+      </div>
+      <div class="set-row" style="margin-top:10px">
+        <label for="vol">音の大きさ：</label>
+        <input type="range" id="vol" min="0" max="1" step="0.05">
+      </div>
+      <div class="set-row" style="margin-top:10px">
+        <label for="signal">時計の じほう（デジタル・アナログ時計のとき）：</label>
+        <select id="signal">
+          <option value="off">鳴らさない</option>
+          <option value="hour">毎時ちょうど</option>
+          <option value="half">30分ごと</option>
+          <option value="min">毎分</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</details>
+<footer>音が鳴らないときは、一度どこかのボタンを おしてみてね。</footer>
+
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+const NS='http://www.w3.org/2000/svg';
+
+/* ====== せってい ====== */
+const defaults={accent:'#1e88e5',theme:'white',sound:true,click:true,endSound:'pi',volume:0.6,signal:'off',h24:true,showSec:true,tab:'dclock'};
+const S=Object.assign({},defaults);
+try{Object.assign(S,JSON.parse(localStorage.getItem('jikan-settings')||'{}'));}catch(e){}
+function save(){try{localStorage.setItem('jikan-settings',JSON.stringify(S));}catch(e){}}
+
+const ACCENTS=[['あか','#e53935'],['オレンジ','#fb8c00'],['きいろ','#f9a825'],['みどり','#43a047'],['みずいろ','#00acc1'],['あお','#1e88e5'],['むらさき','#8e24aa'],['ピンク','#ec407a']];
+const THEMES={
+  white:{name:'しろ',bg:'#eef1f5',fg:'#222222',card:'#ffffff'},
+  cream:{name:'クリーム',bg:'#fff3d6',fg:'#3b2f1e',card:'#fffdf4'},
+  sky:{name:'そらいろ',bg:'#d9eefb',fg:'#12324a',card:'#f4fbff'},
+  dark:{name:'くろ',bg:'#14171c',fg:'#f1f1f1',card:'#222831'}
+};
+function onColor(hex){
+  const h=hex.replace('#','');
+  const r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);
+  return (0.299*r+0.587*g+0.114*b)>160?'#111111':'#ffffff';
+}
+function applyTheme(){
+  const t=THEMES[S.theme]||THEMES.white, st=document.documentElement.style;
+  st.setProperty('--bg',t.bg);st.setProperty('--fg',t.fg);st.setProperty('--card',t.card);
+  st.setProperty('--accent',S.accent);st.setProperty('--on-accent',onColor(S.accent));
+  $$('#accentSw .sw').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===S.accent)));
+  $$('#themeBtns .btn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===S.theme)));
+  $('#customColor').value=S.accent;
+}
+/* 色ボタン */
+ACCENTS.forEach(([n,c])=>{
+  const b=document.createElement('button');
+  b.className='sw';b.style.background=c;b.dataset.c=c;b.title=n;b.setAttribute('aria-label',n);
+  b.addEventListener('click',()=>{S.accent=c;save();applyTheme();});
+  $('#accentSw').appendChild(b);
+});
+$('#customColor').addEventListener('input',e=>{S.accent=e.target.value;save();applyTheme();});
+Object.keys(THEMES).forEach(k=>{
+  const b=document.createElement('button');
+  b.className='btn themebtn';b.textContent=THEMES[k].name;b.dataset.t=k;
+  b.addEventListener('click',()=>{S.theme=k;save();applyTheme();});
+  $('#themeBtns').appendChild(b);
+});
+
+/* ====== 音 ====== */
+let ctx=null,master=null;
+function audio(){
+  if(!ctx){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return null;
+    ctx=new AC();master=ctx.createGain();master.connect(ctx.destination);
+  }
+  if(ctx.state==='suspended')ctx.resume();
+  master.gain.value=S.volume;
+  return ctx;
+}
+function tone(f,t0,d,type,v){
+  const c=audio();if(!c)return;
+  const o=c.createOscillator(),g=c.createGain();
+  o.type=type||'sine';o.frequency.value=f;
+  const t=c.currentTime+t0;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(v||0.5,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.05);
+}
+const SOUNDS={
+  pi:{name:'ピピピッ',play(){[0,.22,.44].forEach(t=>tone(1000,t,.13,'sine',.6));}},
+  bell:{name:'ベル（チーン）',play(){tone(1318,0,1.8,'sine',.6);tone(2637,0,1.0,'sine',.2);tone(1318,1.0,1.8,'sine',.5);}},
+  chime:{name:'チャイム',play(){[784,659,523].forEach((f,i)=>tone(f,i*.5,1.0,'sine',.5));}},
+  buzzer:{name:'ブザー',play(){[0,.35,.7].forEach(t=>tone(220,t,.25,'square',.25));}},
+  fanfare:{name:'ファンファーレ',play(){[[523,0,.14],[523,.16,.14],[523,.32,.14],[659,.5,.25],[784,.8,.7]].forEach(a=>tone(a[0],a[1],a[2],'triangle',.55));}}
+};
+Object.keys(SOUNDS).forEach(k=>{
+  const o=document.createElement('option');o.value=k;o.textContent=SOUNDS[k].name;$('#endSound').appendChild(o);
+});
+function playEnd(){if(S.sound)(SOUNDS[S.endSound]||SOUNDS.pi).play();}
+function clickSnd(){if(S.sound&&S.click)tone(1200,0,.05,'square',.12);}
+document.addEventListener('click',e=>{if(e.target.closest('button'))clickSnd();});
+
+$('#soundOn').checked=S.sound;
+$('#clickOn').checked=S.click;
+$('#endSound').value=S.endSound;
+$('#vol').value=S.volume;
+$('#signal').value=S.signal;
+$('#soundOn').addEventListener('change',e=>{S.sound=e.target.checked;save();});
+$('#clickOn').addEventListener('change',e=>{S.click=e.target.checked;save();});
+$('#endSound').addEventListener('change',e=>{S.endSound=e.target.value;save();audio();playEnd();});
+$('#vol').addEventListener('input',e=>{S.volume=parseFloat(e.target.value);save();if(master)master.gain.value=S.volume;});
+$('#signal').addEventListener('change',e=>{S.signal=e.target.value;save();});
+$('#testSound').addEventListener('click',()=>{audio();const was=S.sound;S.sound=true;playEnd();S.sound=was;});
+
+/* ====== アラーム ====== */
+let ringTimer=null,ringCount=0;
+function startAlarm(msg){
+  $('#alarmMsg').textContent='⏰ '+(msg||'時間です！');
+  $('#alarmBar').hidden=false;
+  document.body.classList.add('flash');
+  ringCount=0;clearInterval(ringTimer);
+  const go=()=>{if(ringCount++>=8){clearInterval(ringTimer);return;}playEnd();};
+  go();ringTimer=setInterval(go,2300);
+}
+function stopAlarm(){
+  clearInterval(ringTimer);ringTimer=null;
+  $('#alarmBar').hidden=true;
+  document.body.classList.remove('flash');
+}
+$('#alarmStop').addEventListener('click',stopAlarm);
+
+/* ====== タイマーの中身 ====== */
+class Core{
+  constructor(ms){this.total=ms;this.rem=ms;this.running=false;this.end=0;this.done=false;}
+  left(){return this.running?Math.max(0,this.end-performance.now()):this.rem;}
+  start(){
+    if(this.running||this.total<=0)return;
+    if(this.rem<=0)this.rem=this.total;
+    this.end=performance.now()+this.rem;this.running=true;this.done=false;
+  }
+  pause(){if(!this.running)return;this.rem=this.left();this.running=false;}
+  reset(){this.running=false;this.rem=this.total;this.done=false;}
+  setTotal(ms){this.total=ms;if(!this.running){this.rem=ms;this.done=false;}}
+  check(){
+    if(this.running&&performance.now()>=this.end){this.running=false;this.rem=0;this.done=true;return true;}
+    return false;
+  }
+}
+const fmtMS=ms=>{const s=Math.ceil(ms/1000);return pad(Math.floor(s/60))+':'+pad(s%60);};
+const fmtMSfloor=ms=>{const s=Math.floor(ms/1000);return pad(Math.floor(s/60))+':'+pad(s%60);};
+
+/* ====== デジタル時計 ====== */
+const WD='日月火水木金土';
+const dateStr=d=>`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;
+function renderDClock(d){
+  let h=d.getHours(),pre='';
+  if(!S.h24){pre=h<12?'午前 ':'午後 ';h=h%12||12;}
+  const hh=S.h24?pad(h):String(h);
+  let t=hh+':'+pad(d.getMinutes());
+  if(S.showSec)t+=':'+pad(d.getSeconds());
+  $('#dc-time').textContent=pre+t;
+  $('#dc-date').textContent=dateStr(d);
+  $('#dc-fmt').textContent=S.h24?'24時間 表示':'12時間 表示（午前・午後）';
+  $('#dc-sec').setAttribute('aria-pressed',String(S.showSec));
+}
+$('#dc-fmt').addEventListener('click',()=>{S.h24=!S.h24;save();});
+$('#dc-sec').addEventListener('click',()=>{S.showSec=!S.showSec;save();});
+
+/* ====== 文字盤づくり ====== */
+function el(tag,attrs,parent){
+  const e=document.createElementNS(NS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);
+  if(parent)parent.appendChild(e);
+  return e;
+}
+function buildFace(svg,numbers){
+  el('circle',{cx:100,cy:100,r:97,class:'face'},svg);
+  return {
+    ticks(){
+      for(let i=0;i<60;i++){
+        const major=i%5===0;
+        el('line',{x1:100,y1:6,x2:100,y2:major?15:10,'stroke-width':major?2.6:1,'stroke-linecap':'round',class:'tick',transform:`rotate(${i*6} 100 100)`},svg);
+      }
+      numbers.forEach(([label,ang,size])=>{
+        const r=ang*Math.PI/180;
+        const t=el('text',{x:(100+74*Math.sin(r)).toFixed(2),y:(100-74*Math.cos(r)).toFixed(2),'font-size':size},svg);
+        t.textContent=label;
+      });
+    }
+  };
+}
+
+/* ====== アナログ時計 ====== */
+const acSvg=$('#ac-svg');
+const acNums=[];for(let i=1;i<=12;i++)acNums.push([String(i),i*30,17]);
+buildFace(acSvg,acNums).ticks();
+const hHand=el('line',{x1:100,y1:104,x2:100,y2:58,stroke:'var(--fg)','stroke-width':6.5,'stroke-linecap':'round'},acSvg);
+const mHand=el('line',{x1:100,y1:106,x2:100,y2:32,stroke:'var(--fg)','stroke-width':4,'stroke-linecap':'round'},acSvg);
+const sHand=el('line',{x1:100,y1:116,x2:100,y2:20,stroke:'var(--accent)','stroke-width':2,'stroke-linecap':'round'},acSvg);
+el('circle',{cx:100,cy:100,r:5.5,fill:'var(--accent)'},acSvg);
+function renderAClock(d){
+  const s=d.getSeconds()+d.getMilliseconds()/1000;
+  const m=d.getMinutes()+s/60;
+  const h=(d.getHours()%12)+m/60;
+  hHand.setAttribute('transform',`rotate(${h*30} 100 100)`);
+  mHand.setAttribute('transform',`rotate(${m*6} 100 100)`);
+  sHand.setAttribute('transform',`rotate(${s*6} 100 100)`);
+  const hh=d.getHours(),pre=hh<12?'午前':'午後';
+  $('#ac-text').textContent=`${dateStr(d)}　${pre}${hh%12||12}時${pad(d.getMinutes())}分`;
+}
+
+/* ====== デジタルタイマー ====== */
+const T=new Core(180000);
+const MAXT=5999000;
+function renderTimer(){
+  const left=T.left();
+  $('#t-disp').textContent=fmtMS(left);
+  $('#t-sub').textContent=T.running?'カウントダウン中…':(T.done?'おわりました！':(left<T.total&&left>0?'いちじ ていし中':'せってい '+fmtMS(T.total)));
+  const tg=$('#p-timer [data-act=toggle]');
+  tg.textContent=T.running?'ストップ':((left<T.total&&left>0)?'つづける':'スタート');
+  $$('#p-timer [data-adj],#p-timer [data-set]').forEach(b=>b.disabled=T.running);
+}
+$('#p-timer').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.set){T.setTotal(Math.min(MAXT,+b.dataset.set));stopAlarm();}
+  else if(b.dataset.adj){T.setTotal(Math.max(0,Math.min(MAXT,T.total+ +b.dataset.adj)));}
+  else if(b.dataset.act==='toggle'){audio();stopAlarm();T.running?T.pause():T.start();}
+  else if(b.dataset.act==='reset'){T.reset();stopAlarm();}
+  renderTimer();
+});
+
+/* ====== ストップウォッチ ====== */
+const SW={acc:0,start:0,running:false,laps:[]};
+const swElapsed=()=>SW.acc+(SW.running?performance.now()-SW.start:0);
+function fmtSW(ms){
+  const cs=Math.floor(ms/10)%100,s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000)%60,h=Math.floor(ms/3600000);
+  return (h?h+':':'')+pad(m)+':'+pad(s)+'.'+pad(cs);
+}
+function renderSW(){
+  $('#sw-disp').textContent=fmtSW(swElapsed());
+  $('#sw-toggle').textContent=SW.running?'ストップ':(SW.acc>0?'つづける':'スタート');
+  $('#sw-lap').disabled=!SW.running;
+}
+function renderLaps(){
+  const ol=$('#laps');ol.innerHTML='';
+  const n=SW.laps.length;
+  SW.laps.slice().reverse().forEach((l,i)=>{
+    const li=document.createElement('li');
+    li.innerHTML=`<span>ラップ ${n-i}</span><span>${fmtSW(l.split)}</span><span>${fmtSW(l.total)}</span>`;
+    ol.appendChild(li);
+  });
+}
+$('#sw-toggle').addEventListener('click',()=>{
+  audio();
+  if(SW.running){SW.acc=swElapsed();SW.running=false;}
+  else{SW.start=performance.now();SW.running=true;}
+  renderSW();
+});
+$('#sw-lap').addEventListener('click',()=>{
+  if(!SW.running)return;
+  const t=swElapsed();
+  const prev=SW.laps.length?SW.laps[SW.laps.length-1].total:0;
+  SW.laps.push({total:t,split:t-prev});
+  renderLaps();
+});
+$('#sw-reset').addEventListener('click',()=>{SW.acc=0;SW.running=false;SW.laps=[];renderLaps();renderSW();});
+
+/* ====== 時計式タイマー（逆回転・順回転） ====== */
+function wedge(a){
+  if(a<=0)return '';
+  if(a>=359.99)return 'M100 100 m-90 0 a90 90 0 1 0 180 0 a90 90 0 1 0 -180 0Z';
+  const r=a*Math.PI/180;
+  return `M100 100 L100 10 A90 90 0 ${a>180?1:0} 1 ${(100+90*Math.sin(r)).toFixed(3)} ${(100-90*Math.cos(r)).toFixed(3)} Z`;
+}
+function makeCT(panelId,reverse,name){
+  const core=new Core(5*60000);
+  const root=$('#'+panelId);
+  root.innerHTML=`<div class="card">
+    <svg class="dial" viewBox="0 0 200 200" role="img" aria-label="${name}"></svg>
+    <div class="bigdigits digits-mid" data-r="disp"></div>
+    <div class="sub" data-r="sub"></div>
+    <div class="row">
+      <div class="label">時間を えらぶ（文字盤を タッチしても OK）</div>
+      <button class="btn" data-set="5">5分</button>
+      <button class="btn" data-set="10">10分</button>
+      <button class="btn" data-set="15">15分</button>
+      <button class="btn" data-set="30">30分</button>
+      <button class="btn" data-set="60">60分</button>
+    </div>
+    <div class="row">
+      <button class="btn" data-adj="-5">−5分</button>
+      <button class="btn" data-adj="-1">−1分</button>
+      <button class="btn" data-adj="1">＋1分</button>
+      <button class="btn" data-adj="5">＋5分</button>
+    </div>
+    <div class="row">
+      <button class="btn primary big" data-act="toggle">スタート</button>
+      <button class="btn big" data-act="reset">リセット</button>
+    </div>
+  </div>`;
+  const svg=$('svg',root);
+  const nums=[[reverse?'60':'0',0,15]];
+  for(let i=1;i<12;i++)nums.push([String(i*5),i*30,15]);
+  const face=buildFace(svg,nums);
+  const target=el('path',{d:'',fill:'var(--accent)',opacity:.22},svg);
+  const main=el('path',{d:'',fill:'var(--accent)'},svg);
+  face.ticks();
+  el('circle',{cx:100,cy:100,r:4,fill:'var(--fg)'},svg);
+
+  function setMin(m){core.setTotal(Math.min(60,Math.max(1,m))*60000);stopAlarm();render();}
+  function angleMin(e){
+    const r=svg.getBoundingClientRect();
+    const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    let a=Math.atan2(dx,-dy)*180/Math.PI;if(a<0)a+=360;
+    let m=Math.round(a/6);
+    if(m===0)m=core.total>30*60000?60:1;
+    return m;
+  }
+  let dragging=false;
+  svg.addEventListener('pointerdown',e=>{
+    if(core.running)return;
+    dragging=true;try{svg.setPointerCapture(e.pointerId);}catch(_){}
+    setMin(angleMin(e));
+  });
+  svg.addEventListener('pointermove',e=>{if(dragging&&!core.running)setMin(angleMin(e));});
+  const end=()=>{dragging=false;};
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.set)setMin(+b.dataset.set);
+    else if(b.dataset.adj)setMin(core.total/60000+ +b.dataset.adj);
+    else if(b.dataset.act==='toggle'){audio();stopAlarm();core.running?core.pause():core.start();}
+    else if(b.dataset.act==='reset'){core.reset();stopAlarm();}
+    render();
+  });
+
+  function render(){
+    const left=core.left();
+    const elapsed=core.total-left;
+    if(reverse){
+      main.setAttribute('d',wedge(left*0.0001));
+      target.setAttribute('d','');
+      $('[data-r=disp]',root).textContent=fmtMS(left);
+      $('[data-r=sub]',root).textContent=core.done?'おわりました！':'せってい '+(core.total/60000)+'分';
+    }else{
+      main.setAttribute('d',wedge(elapsed*0.0001));
+      target.setAttribute('d',wedge(core.total*0.0001));
+      $('[data-r=disp]',root).textContent=fmtMSfloor(core.done?core.total:elapsed);
+      $('[data-r=sub]',root).textContent=core.done?'おわりました！':`ゴール ${core.total/60000}分（のこり ${fmtMS(left)}）`;
+    }
+    const tg=$('[data-act=toggle]',root);
+    tg.textContent=core.running?'ストップ':((left<core.total&&left>0)?'つづける':'スタート');
+    $$('[data-adj],[data-set]',root).forEach(b=>b.disabled=core.running);
+  }
+  return {core,render,name};
+}
+const CTR=makeCT('p-ctrev',true,'時計式タイマー（逆回転）');
+const CTF=makeCT('p-ctfwd',false,'時計式タイマー（順回転）');
+
+/* ====== タブ ====== */
+let active=S.tab;
+function showTab(id){
+  if(!$('#p-'+id))id='dclock';
+  active=id;S.tab=id;save();
+  $$('.panel').forEach(p=>p.classList.toggle('active',p.id==='p-'+id));
+  $$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===id)));
+  update();
+}
+$$('.tab').forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
+
+/* ====== ぜんがめん ====== */
+$('#fsBtn').addEventListener('click',()=>{
+  try{
+    if(document.fullscreenElement)document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }catch(e){}
+});
+
+/* ====== メインループ ====== */
+let lastSec=-1;
+function update(){
+  // おわりのチェック（どのタブでも）
+  if(T.check())startAlarm('デジタルタイマーが おわりました');
+  if(CTR.core.check())startAlarm('時計式タイマー（逆回転）が おわりました');
+  if(CTF.core.check())startAlarm('時計式タイマー（順回転）が おわりました');
+  const d=new Date();
+  // じほう
+  if(d.getSeconds()!==lastSec){
+    lastSec=d.getSeconds();
+    if((active==='dclock'||active==='aclock')&&S.sound&&lastSec===0){
+      const m=d.getMinutes();
+      if((S.signal==='min')||(S.signal==='half'&&m%30===0)||(S.signal==='hour'&&m===0))playEnd();
+    }
+  }
+  switch(active){
+    case 'dclock':renderDClock(d);break;
+    case 'aclock':renderAClock(d);break;
+    case 'timer':renderTimer();break;
+    case 'stopwatch':renderSW();break;
+    case 'ctrev':CTR.render();break;
+    case 'ctfwd':CTF.render();break;
+  }
+}
+setInterval(update,50);
+
+applyTheme();
+renderLaps();
+showTab(active);
+})();
+</script>
+</body>
+</html>
